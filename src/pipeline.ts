@@ -26,7 +26,7 @@ type Progress = {
 type Pricing = NonNullable<Config["pricing"]>;
 
 // Cost of one model's usage: reported by the provider, or from the user's price table (USD per 1M tokens).
-function usageCost(model: string, u: ModelUsage, pricing?: Pricing): { usd?: number; source?: "reported" | "prices" } {
+export function usageCost(model: string, u: ModelUsage, pricing?: Pricing): { usd?: number; source?: "reported" | "prices" } {
   if (u.costUsd !== undefined) return { usd: u.costUsd, source: "reported" };
   const price = pricing?.[model];
   if (!price) return {};
@@ -35,7 +35,7 @@ function usageCost(model: string, u: ModelUsage, pricing?: Pricing): { usd?: num
   return { usd, source: "prices" };
 }
 
-function renderUsage(steps: NonNullable<Progress["usage"]>, pricing?: Pricing): string {
+export function renderUsage(steps: NonNullable<Progress["usage"]>, pricing?: Pricing): string {
   const fmt = (n: number) => n.toLocaleString("en-US");
   const money = (n?: number) => (n === undefined ? "n/a" : `$${n.toFixed(2)}`);
   const sum = (groups: Record<string, ModelUsage>[]) => {
@@ -290,8 +290,9 @@ export async function runPipeline(o: PipelineOptions): Promise<void> {
       const pkg = JSON.parse(fs.readFileSync(path.join(o.projectDir, "package.json"), "utf8"));
       const deps = { ...pkg.dependencies, ...pkg.devDependencies };
       if (o.config.designSystem !== "none" && !(o.config.designSystem in deps)) {
-        await step("ui-builder", `set up ${o.config.designSystem}`,
+        const setup = await step("ui-builder", `set up ${o.config.designSystem}`,
           `First task: install and set up the design system "${o.config.designSystem}" (styles, theme, providers), the folder structure and routing shell. No pages yet. Make sure the build passes.`);
+        if (!setup.ok) throw new StopError(`The ui-builder could not set up ${o.config.designSystem}: ${oneLine(setup.error)}`);
       }
       p.setupDone = true;
       commit("chore: project setup");
@@ -309,6 +310,8 @@ export async function runPipeline(o: PipelineOptions): Promise<void> {
         const built = await step("ui-builder", `build "${s.name}"${resumed ? " (continuing)" : ""}`,
           `Build section "${s.name}" following design/SCREENS.md (including Decisions). Reuse shared components from earlier sections (${earlier.join(", ") || "none yet"}) and do not break them. Update the README. Report what you built.` +
             (resumed ? CONTINUE_NOTE : ""));
+        // A build step that errored changed nothing: stop here instead of "verifying" an unbuilt section.
+        if (!built.ok) throw new StopError(`The ui-builder failed on "${s.name}" before building it: ${oneLine(built.error)}`);
         s.status = "built";
         s.interrupted = false;
         save();
@@ -321,6 +324,7 @@ export async function runPipeline(o: PipelineOptions): Promise<void> {
       for (let round = 1; !verdict.pass && round <= MAX_FIX_ROUNDS; round++) {
         const fixed = await step("ui-builder", `fix "${s.name}" (round ${round})`,
           `The verifier found these failures in section "${s.name}". Fix them without breaking other sections:\n\n${verdict.failures}`);
+        if (!fixed.ok) throw new StopError(`The ui-builder failed while fixing "${s.name}": ${oneLine(fixed.error)}`);
         waiting = needsInput(fixed.text);
         if (waiting) break; // the builder can't fix it without the person: don't spend more rounds
         verdict = await verify(step, s.name, earlier);
