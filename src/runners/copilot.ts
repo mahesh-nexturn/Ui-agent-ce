@@ -6,10 +6,11 @@ import {
 } from "./types.ts";
 import { SECRET_ENV_NAMES, findNpmCli, runJsonlCli, tail } from "./cli.ts";
 import { tryRun } from "./util.ts";
+import fs from "node:fs";
+import path from "node:path";
 
 const PKG = "@github/copilot";
 const TESTED_VERSION = "1.0.119";
-const MAX_PROMPT_CHARS = 28000; // Windows limits a command line to ~32,000 characters
 
 const EFFORT: Record<Role, string> = {
   "screen-mapper": "medium", "ui-builder": "high", "ui-verifier": "medium", reporter: "low",
@@ -85,11 +86,18 @@ export const copilotRunner: Runner = {
       };
     }
 
-    let prompt = `${job.instructions}\n\n---\n\n# Your task now\n${job.task}\n\nDo not run git commit or git push; the pipeline commits for you.`;
-    if (prompt.length > MAX_PROMPT_CHARS) prompt = prompt.slice(0, MAX_PROMPT_CHARS - 200) + "\n\n[…trimmed: the task text was too long; read the referenced files for details]";
+    // The full prompt goes in a file, not on the command line: on Windows the Copilot launcher re-splits
+    // arguments, so quotes in the text (e.g. alt="") broke the command, and long prompts hit the length limit.
+    const prompt = `${job.instructions}\n\n---\n\n# Your task now\n${job.task}\n\nDo not run git commit or git push; the pipeline commits for you.`;
+    const taskDir = path.join(job.cwd, ".ui-agent");
+    fs.mkdirSync(taskDir, { recursive: true });
+    const taskFile = path.join(taskDir, `task-${job.role}-${Date.now()}.md`);
+    fs.writeFileSync(taskFile, prompt);
+    const relTask = path.relative(job.cwd, taskFile).replace(/\\/g, "/");
+    const shortPrompt = `Read the file ${relTask} completely. It holds your instructions and your task. Follow it exactly. Do not edit or delete that file.`;
 
     const args = [
-      "-p", prompt,
+      "-p", shortPrompt,
       "--output-format", "json",
       "-C", job.cwd,
       "--allow-all-tools", // unattended: no approval prompts…
@@ -144,6 +152,7 @@ export const copilotRunner: Runner = {
       shouldStop: () => (steps > job.maxTurns ? `step limit reached (${job.maxTurns})` : undefined),
     });
 
+    try { fs.rmSync(taskFile, { force: true }); fs.rmdirSync(taskDir); } catch { /* other task files still there */ }
     if (res.stoppedReason) return { ok: false, text, tokens, usage, error: res.stoppedReason };
     if (res.code !== 0 || errorMsg) {
       const detail = errorMsg || tail(res.plain + "\n" + res.stderr);
