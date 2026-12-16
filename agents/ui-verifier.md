@@ -26,7 +26,7 @@ Each step names a section to verify (and asks you to re-check earlier sections),
    - no horizontal overflow
    - interactions listed in `SCREENS.md` work: search, filters, pagination, popups, forms (required-field errors and success), Back/Cancel, links between pages, export downloads
    - keyboard: every interactive element is reachable with Tab, focus is visible, Escape closes popups
-7. **Visual comparison** at 1440px against the matching `design/screens/*.png` (in section runs, only the named section's images): report the pixel-difference % per screen. Before taking screenshots, scroll through the whole page and wait for images to finish loading, so lazy-loaded images don't show as blank. Above 2% counts as a failure, unless the difference is a recorded Decision (for example, an accessibility color change). Save diff images to `verification/compare/`.
+7. **Visual comparison** at 1440px against the matching `design/screens/*.png` (in section runs, only the named section's images): report the pixel-difference % per screen. Before taking screenshots, scroll through the whole page and wait for images to finish loading, so lazy-loaded images don't show as blank. Up to 5% is a pass (font and anti-aliasing noise); report 2-5% as a note only. Above 5% counts as a failure, unless the difference is a recorded Decision (for example, an accessibility color change). Save diff images to `verification/compare/`.
 8. **Consistency:** the same value is never shown two different ways on one page (for example, a status that says Expired in one place and Active in another).
 9. **Mock boundary:** screens must not compute business values (status, IDs, codes, expiry). Those come from `src/services/`.
 

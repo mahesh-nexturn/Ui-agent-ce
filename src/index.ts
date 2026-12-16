@@ -16,7 +16,12 @@ const value = (name: string) => {
 };
 const VALUE_FLAGS = ["--provider", "--budget", "--max-turns"]; // flags followed by a value
 const positional = args.filter((a, i) => !a.startsWith("--") && !VALUE_FLAGS.includes(args[i - 1]));
-const [input, projectArg] = positional;
+const [input, projectArg, strayNumber] = positional;
+// npm swallows an unknown `--max-turns N` and passes only N, so also accept UI_AGENT_MAX_TURNS or a bare number
+const maxTurns = () => {
+  const n = Number(value("max-turns") ?? process.env.UI_AGENT_MAX_TURNS ?? strayNumber ?? 150);
+  return Number.isFinite(n) && n > 0 ? n : 150;
+};
 if (!input || !projectArg) {
   console.log(
     'Usage: npm run agent -- "<figma link | website URL | screenshots folder>" "<project folder>" ' +
@@ -57,7 +62,7 @@ console.log(`  Git: ${config.gitMode === "manual" ? "manual (you commit)" : "aut
 // ---- Run ----
 await runPipeline({
   projectDir, toolRoot, source, config, runner, models, efforts,
-  maxTurns: Number(value("max-turns") ?? 150), // per step
+  maxTurns: maxTurns(), // per step
   logFile,
   retryBlocked: args.includes("--retry-blocked"),
 });

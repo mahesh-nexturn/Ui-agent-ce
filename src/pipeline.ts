@@ -78,6 +78,10 @@ const CONTINUE_NOTE =
   "\n\nNOTE: a previous attempt at this step was interrupted (connection or usage limit). " +
   "Files from it may already exist. Inspect what is there first, keep what works, and finish what's missing. Do not start over.";
 const MAX_FIX_ROUNDS = 2;
+const FIX_NOTE =
+  "Fix budget: work through the listed failures once, in order, then finish and report. Functional, console, overflow and build failures come first. " +
+  "For visual diffs, fix layout, text, color and obvious spacing; stop at about 2-3px or a diff near 2%. Do not chase sub-pixel or anti-aliasing differences. " +
+  "Reuse the existing verification/ helper scripts instead of writing new ones, and don't repeat the same measurement twice. Stop after about 80 steps.";
 const TRANSIENT_RETRIES = 3; // per step, with 30s / 60s / 90s pauses
 const MAX_CONSECUTIVE_FAILURES = 3;
 
@@ -323,8 +327,11 @@ export async function runPipeline(o: PipelineOptions): Promise<void> {
       let waiting: string | undefined;
       for (let round = 1; !verdict.pass && round <= MAX_FIX_ROUNDS; round++) {
         const fixed = await step("ui-builder", `fix "${s.name}" (round ${round})`,
-          `The verifier found these failures in section "${s.name}". Fix them without breaking other sections:\n\n${verdict.failures}`);
-        if (!fixed.ok) throw new StopError(`The ui-builder failed while fixing "${s.name}": ${oneLine(fixed.error)}`);
+          `The verifier found these failures in section "${s.name}". Fix them without breaking other sections:\n\n${verdict.failures}\n\n${FIX_NOTE}`);
+        // Hitting the step limit keeps the edits made so far: re-verify instead of aborting the run.
+        const hitLimit = !fixed.ok && /step limit/i.test(fixed.error ?? "");
+        if (!fixed.ok && !hitLimit) throw new StopError(`The ui-builder failed while fixing "${s.name}": ${oneLine(fixed.error)}`);
+        if (hitLimit) console.log(`  ! fix round ${round} hit the step limit; re-verifying what was changed`);
         waiting = needsInput(fixed.text);
         if (waiting) break; // the builder can't fix it without the person: don't spend more rounds
         verdict = await verify(step, s.name, earlier);
