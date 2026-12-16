@@ -18,6 +18,7 @@ These rules come after the agent rules above. Where they conflict, these win.
   - For any other library, confirm every component and prop in its installed type files before using it. Never guess props.
 - **State:** use Redux Toolkit only if `config.state` is `redux-toolkit`. Otherwise use local state and hooks.
 - **Mock data:** keep business-like logic (statuses, IDs, generated codes, expiry, health checks) in `src/services/mock/` only. Screens display what services return, and never compute business values themselves.
+- **Visual polish has a limit.** Match layout, text, colors and spacing to the reference, then stop. A diff of about 2% or 2-3px is good enough. Don't chase anti-aliasing or sub-pixel differences, don't write a new measuring script for each tweak (reuse `verification/`), and finish within roughly 80 steps per step.
 - **Before you finish**, run the typecheck, lint and build yourself, and fix what fails.
 - **README:** create or update it for what you built.
 - **Final message:** a short report covering the files changed, components reused or created (and why), decisions applied, anything assumed, and anything left undone.

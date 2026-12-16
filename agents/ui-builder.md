@@ -101,7 +101,7 @@ src/
 ## 11. Verification and Definition of Done
 **Viewports:** 1440, 1280, 1024, 768, 390, 360, and 320px.
 
-**Tooling:** Use Playwright or Chrome DevTools for screenshots. Compare against the reference visually, aiming for about 2% pixel difference or less, and fix visible gaps in spacing, color, type, and alignment. If no browser tooling is available, say so and mark the visual checks as **not verified**.
+**Tooling:** Use Playwright or Chrome DevTools for screenshots. Compare against the reference visually, aiming for about 2% pixel difference or less (the verifier fails only above 5%), and fix visible gaps in spacing, color, type, and alignment. If no browser tooling is available, say so and mark the visual checks as **not verified**.
 
 **Done when all of these pass:**
 - [ ] `tsc --noEmit` is clean.
